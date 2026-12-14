@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Permohonan Roster EP - Hospital Kemaman</title>
   <script>
-    // GANTIKAN PAUTAN /exec APPS SCRIPT ANDA DI BARIS BAWAH INI SAHAJA:
+    // TAMPAL URL /exec APPS SCRIPT ANDA DI ANTARA TANDA PETIKAN DI BAWAH:
     const API_URL = 'https://script.google.com/macros/s/AKfycbzbVR9lQmWV-5WLFLV2gk9JQSbHDJNPLSymLzuzvjtz3pF6JASvnm7FjsyWIBeIFDkD/exec';
   </script>
   <style>
@@ -198,10 +198,16 @@
       if (document.getElementById('panelSemak').style.display === 'block') muatPermohonan();
     }
 
-    async function callPostAPI(payload) {
-      if (!API_URL || API_URL.includes('PASTE_YOUR_EXEC_URL_HERE')) {
-        throw new Error('URL Apps Script belum dimasukkan di baris 9 fail index.html.');
+    async function parseJsonSafe(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        throw new Error('Pelayan tidak memulangkan data sah. Sila pastikan URL /exec betul dan tetapan Deploy > Who has access ialah "Anyone".');
       }
+    }
+
+    async function callPostAPI(payload) {
       const res = await fetch(API_URL, {
         method: 'POST',
         mode: 'cors',
@@ -210,13 +216,7 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      const text = await res.text();
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch (e) {
-        throw new Error('Pautan API_URL tidak sah atau akses belum ditetapkan kepada Anyone.');
-      }
+      const data = await parseJsonSafe(res);
       if (!data.ok) throw new Error(data.error || 'Ralat pelayan.');
       return data;
     }
@@ -255,4 +255,96 @@
 
       const btn = document.getElementById('btnHantar');
       btn.disabled = true;
-      btn.textContent =
+      btn.textContent = 'Menghantar... Sila tunggu';
+
+      try {
+        const res = await callPostAPI({ action: 'submit', nama, items });
+        const amaran = res.amaran || [];
+
+        if (amaran.length > 0) {
+          const listHtml = amaran.map(a => `<li>${a}</li>`).join('');
+          paparModal(
+            'warn',
+            'DIREKODKAN DENGAN AMARAN',
+            `<p><b>${res.jumlah} permohonan</b> untuk <b>${nama}</b> telah berjaya direkodkan, namun terdapat perkara berikut:</p>
+             <div class="modal-warn-list"><b>Perhatian / Pertindihan:</b><ul>${listHtml}</ul></div>`,
+            'Saya Faham'
+          );
+        } else {
+          paparModal(
+            'ok',
+            'PERMOHONAN BERJAYA DIHANTAR!',
+            `<p style="text-align:center;"><b>${res.jumlah} permohonan</b> untuk <b>${nama}</b> telah berjaya direkodkan dan roster dikemas kini secara automatik.</p>`,
+            'OK, Selesai'
+          );
+        }
+
+        document.getElementById('senaraiKad').innerHTML = '';
+        kaunterKad = 0;
+        tambahKad();
+      } catch (err) {
+        paparModal(
+          'err',
+          'PERMOHONAN GAGAL — TIDAK DIREKODKAN!',
+          `<p>Permohonan anda <b>TIDAK</b> berjaya dihantar. Sila semak sambungan internet dan cuba semula, atau maklumkan Ketua Jabatan.</p>
+           <div class="modal-err-box">Butiran Ralat: ${err.message}</div>`,
+          'Tutup & Cuba Semula'
+        );
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Hantar Semua Permohonan';
+      }
+    }
+
+    async function muatPermohonan() {
+      const nama = document.getElementById('namaEP').value;
+      const box = document.getElementById('senaraiAktif');
+      if (!nama) { box.innerHTML = 'Sila pilih Nama EP di atas dahulu.'; return; }
+      box.innerHTML = 'Memuatkan senarai permohonan...';
+
+      try {
+        const res = await fetch(`${API_URL}?action=list&nama=${encodeURIComponent(nama)}`, {
+          method: 'GET',
+          mode: 'cors',
+          credentials: 'omit',
+          redirect: 'follow'
+        });
+        const json = await parseJsonSafe(res);
+        if (!json.ok) throw new Error(json.error);
+        const list = json.data || [];
+
+        if (!list.length) {
+          box.innerHTML = 'Tiada permohonan aktif akan datang untuk ' + nama + '.';
+          return;
+        }
+        box.innerHTML = list.map(r => `
+          <div class="req-item">
+            <div class="req-info">
+              <b>${r.jenis}</b><br>
+              Tarikh: ${r.mula}${r.mula !== r.tamat ? ' hingga ' + r.tamat : ''}
+              ${r.tajuk ? `<br>${r.tajuk} (${r.masa}, ${r.tempat})` : ''}
+            </div>
+            <button class="btn-remove" onclick="batalItem(${r.rowNum}, ${r.tsMs})">Batal</button>
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = 'Ralat memuatkan senarai: ' + err.message;
+      }
+    }
+
+    async function batalItem(rowNum, tsMs) {
+      const nama = document.getElementById('namaEP').value;
+      if (!confirm('Adakah anda pasti mahu membatalkan permohonan ini?')) return;
+      try {
+        await callPostAPI({ action: 'cancel', nama, rowNum, tsMs });
+        paparModal('ok', 'PERMOHONAN DIBATALKAN', '<p style="text-align:center;">Permohonan telah dibatalkan dan roster telah dikemas kini.</p>', 'OK');
+        muatPermohonan();
+      } catch (err) {
+        paparModal('err', 'GAGAL MEMBATALKAN', `<div class="modal-err-box">${err.message}</div>`, 'Tutup');
+      }
+    }
+
+    tambahKad();
+  </script>
+</body>
+</html>
