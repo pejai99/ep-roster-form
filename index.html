@@ -23,11 +23,31 @@
     .btn-add { width: 100%; margin-top: 14px; padding: 10px; background: #eff6ff; color: #1d4ed8; border: 1px dashed #93c5fd; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
     .btn-submit { width: 100%; margin-top: 14px; padding: 12px; background: #16a34a; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 15px; }
     .btn-submit:disabled { background: #9ca3af; }
-    .msg { margin-top: 12px; padding: 10px; border-radius: 8px; font-size: 13px; display: none; }
-    .msg.ok { background: #dcfce7; color: #166534; }
-    .msg.err { background: #fee2e2; color: #991b1b; }
     .req-item { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .req-info { font-size: 13px; }
+
+    /* Pop-Up Modal Penuh Skrin (Tidak Boleh Terlepas Pandang) */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 9999; }
+    .modal-backdrop.show { display: flex; }
+    .modal-box { background: #fff; border-radius: 16px; max-width: 420px; width: 100%; padding: 24px 20px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.3); border-top: 8px solid #16a34a; }
+    .modal-box.warn { border-top-color: #d97706; }
+    .modal-box.err { border-top-color: #dc2626; }
+    .modal-icon { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; }
+    .modal-box.ok .modal-icon { background: #dcfce7; color: #15803d; }
+    .modal-box.warn .modal-icon { background: #fef3c7; color: #b45309; }
+    .modal-box.err .modal-icon { background: #fee2e2; color: #b91c1c; }
+    .modal-title { font-size: 18px; font-weight: 800; margin: 0 0 8px; }
+    .modal-box.ok .modal-title { color: #166534; }
+    .modal-box.warn .modal-title { color: #92400e; }
+    .modal-box.err .modal-title { color: #991b1b; }
+    .modal-body { font-size: 14px; color: #374151; line-height: 1.5; margin-bottom: 16px; text-align: left; }
+    .modal-warn-list { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 13px; color: #92400e; }
+    .modal-warn-list ul { margin: 4px 0 0; padding-left: 18px; }
+    .modal-err-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 13px; color: #991b1b; font-weight: 600; }
+    .modal-btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; color: #fff; }
+    .modal-box.ok .modal-btn { background: #16a34a; }
+    .modal-box.warn .modal-btn { background: #d97706; }
+    .modal-box.err .modal-btn { background: #dc2626; }
   </style>
 </head>
 <body>
@@ -47,7 +67,7 @@
       <option>Dr. Fariha</option>
       <option>Dr. Azfar (Dungun)</option>
     </select>
-
+const API_URL = 'https://script.google.com/a/macros/moh.gov.my/s/AKfycbzbVR9lQmWV-5WLFLV2gk9JQSbHDJNPLSymLzuzvjtz3pF6JASvnm7FjsyWIBeIFDkD/exec';
     <div class="tabs">
       <button class="tab-btn active" id="tabBaru" onclick="tukarTab('baru')">+ Permohonan Baru</button>
       <button class="tab-btn" id="tabSemak" onclick="tukarTab('semak')">Semak / Batal Permohonan</button>
@@ -57,7 +77,6 @@
       <div id="senaraiKad"></div>
       <button type="button" class="btn-add" onclick="tambahKad()">+ Tambah Permohonan Lain</button>
       <button type="button" class="btn-submit" id="btnHantar" onclick="hantarSemua()">Hantar Semua Permohonan</button>
-      <div id="statusMsg" class="msg"></div>
     </div>
 
     <div id="panelSemak" style="display:none;">
@@ -65,10 +84,36 @@
     </div>
   </div>
 
+  <!-- MODAL PENGESAHAN / AMARAN / RALAT -->
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div id="modalBox" class="modal-box ok">
+      <div id="modalIcon" class="modal-icon">✓</div>
+      <h3 id="modalTitle" class="modal-title"></h3>
+      <div id="modalBody" class="modal-body"></div>
+      <button id="modalBtn" class="modal-btn" onclick="tutupModal()">OK</button>
+    </div>
+  </div>
+
   <script>
     // GANTIKAN DENGAN URL /exec APPS SCRIPT ANDA
-    const API_URL = 'https://script.google.com/a/macros/moh.gov.my/s/AKfycbzbVR9lQmWV-5WLFLV2gk9JQSbHDJNPLSymLzuzvjtz3pF6JASvnm7FjsyWIBeIFDkD/exec';
+    const API_URL = 'PASTE_YOUR_EXEC_URL_HERE';
     let kaunterKad = 0;
+
+    function paparModal(jenis, tajuk, htmlKandungan, labelButang) {
+      const backdrop = document.getElementById('modalBackdrop');
+      const box = document.getElementById('modalBox');
+      const icon = document.getElementById('modalIcon');
+      box.className = 'modal-box ' + jenis;
+      icon.textContent = jenis === 'ok' ? '✓' : (jenis === 'warn' ? '!' : '✕');
+      document.getElementById('modalTitle').textContent = tajuk;
+      document.getElementById('modalBody').innerHTML = htmlKandungan;
+      document.getElementById('modalBtn').textContent = labelButang || 'OK';
+      backdrop.classList.add('show');
+    }
+
+    function tutupModal() {
+      document.getElementById('modalBackdrop').classList.remove('show');
+    }
 
     function tambahKad() {
       kaunterKad++;
@@ -151,13 +196,6 @@
       if (document.getElementById('panelSemak').style.display === 'block') muatPermohonan();
     }
 
-    function paparMesej(teks, ok) {
-      const m = document.getElementById('statusMsg');
-      m.textContent = teks;
-      m.className = 'msg ' + (ok ? 'ok' : 'err');
-      m.style.display = 'block';
-    }
-
     async function callPostAPI(payload) {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -174,7 +212,10 @@
 
     async function hantarSemua() {
       const nama = document.getElementById('namaEP').value;
-      if (!nama) { paparMesej('Sila pilih Nama EP di bahagian atas terlebih dahulu.', false); return; }
+      if (!nama) {
+        paparModal('err', 'NAMA BELUM DIPILIH', '<p>Sila pilih <b>Nama EP</b> di bahagian atas terlebih dahulu sebelum menghantar.</p>', 'Tutup');
+        return;
+      }
 
       const cards = document.querySelectorAll('#senaraiKad .card');
       const items = [];
@@ -186,10 +227,16 @@
         const masa = c.querySelector('.f-masa').value;
         const tempat = c.querySelector('.f-tempat').value.trim();
 
-        if (!tarikhMula) { paparMesej('Sila lengkapkan Tarikh Mula untuk semua permohonan.', false); return; }
-        if (tarikhTamat < tarikhMula) { paparMesej('Tarikh Tamat tidak boleh lebih awal daripada Tarikh Mula.', false); return; }
+        if (!tarikhMula) {
+          paparModal('err', 'MAKLUMAT TIDAK LENGKAP', '<p>Sila lengkapkan <b>Tarikh Mula</b> bagi semua permohonan sebelum menghantar.</p>', 'Semak Semula');
+          return;
+        }
+        if (tarikhTamat < tarikhMula) {
+          paparModal('err', 'TARIKH TIDAK SAH', '<p><b>Tarikh Tamat</b> tidak boleh lebih awal daripada Tarikh Mula.</p>', 'Semak Semula');
+          return;
+        }
         if ((jenis.startsWith('KS') || jenis.startsWith('MS')) && (!tajuk || !tempat)) {
-          paparMesej('Sila isi Nama Kursus/Mesyuarat dan Tempat bagi permohonan KS/MS.', false);
+          paparModal('err', 'BUTIRAN KURSUS / MESYUARAT', '<p>Sila isi <b>Nama Kursus/Mesyuarat</b> dan <b>Tempat</b> bagi permohonan KS/MS.</p>', 'Semak Semula');
           return;
         }
         items.push({ jenis, tarikhMula, tarikhTamat, tajuk, masa, tempat });
@@ -197,16 +244,41 @@
 
       const btn = document.getElementById('btnHantar');
       btn.disabled = true;
-      btn.textContent = 'Menghantar...';
+      btn.textContent = 'Menghantar... Sila tunggu';
 
       try {
         const res = await callPostAPI({ action: 'submit', nama, items });
-        paparMesej(`Berjaya! ${res.jumlah} permohonan untuk ${nama} telah direkodkan.`, true);
+        const amaran = res.amaran || [];
+
+        if (amaran.length > 0) {
+          const listHtml = amaran.map(a => `<li>${a}</li>`).join('');
+          paparModal(
+            'warn',
+            'DIREKODKAN DENGAN AMARAN',
+            `<p><b>${res.jumlah} permohonan</b> untuk <b>${nama}</b> telah berjaya direkodkan, namun terdapat perkara berikut:</p>
+             <div class="modal-warn-list"><b>Perhatian / Pertindihan:</b><ul>${listHtml}</ul></div>`,
+            'Saya Faham'
+          );
+        } else {
+          paparModal(
+            'ok',
+            'PERMOHONAN BERJAYA DIHANTAR!',
+            `<p style="text-align:center;"><b>${res.jumlah} permohonan</b> untuk <b>${nama}</b> telah berjaya direkodkan dan roster dikemas kini secara automatik.</p>`,
+            'OK, Selesai'
+          );
+        }
+
         document.getElementById('senaraiKad').innerHTML = '';
         kaunterKad = 0;
         tambahKad();
       } catch (err) {
-        paparMesej('Ralat: ' + err.message, false);
+        paparModal(
+          'err',
+          'PERMOHONAN GAGAL — TIDAK DIREKODKAN!',
+          `<p>Permohonan anda <b>TIDAK</b> berjaya dihantar. Sila semak sambungan internet dan cuba semula, atau maklumkan Ketua Jabatan.</p>
+           <div class="modal-err-box">Butiran Ralat: ${err.message}</div>`,
+          'Tutup & Cuba Semula'
+        );
       } finally {
         btn.disabled = false;
         btn.textContent = 'Hantar Semua Permohonan';
@@ -254,9 +326,10 @@
       if (!confirm('Adakah anda pasti mahu membatalkan permohonan ini?')) return;
       try {
         await callPostAPI({ action: 'cancel', nama, rowNum, tsMs });
+        paparModal('ok', 'PERMOHONAN DIBATALKAN', '<p style="text-align:center;">Permohonan telah dibatalkan dan roster telah dikemas kini.</p>', 'OK');
         muatPermohonan();
       } catch (err) {
-        alert('Ralat: ' + err.message);
+        paparModal('err', 'GAGAL MEMBATALKAN', `<div class="modal-err-box">${err.message}</div>`, 'Tutup');
       }
     }
 
