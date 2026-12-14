@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Permohonan Roster EP - Hospital Kemaman</title>
+  <script>
+    // GANTIKAN PAUTAN /exec APPS SCRIPT ANDA DI BARIS BAWAH INI SAHAJA:
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzbVR9lQmWV-5WLFLV2gk9JQSbHDJNPLSymLzuzvjtz3pF6JASvnm7FjsyWIBeIFDkD/exec';
+  </script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; margin: 0; padding: 16px; color: #1f2937; }
     .container { max-width: 560px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
@@ -67,7 +71,7 @@
       <option>Dr. Fariha</option>
       <option>Dr. Azfar (Dungun)</option>
     </select>
-const API_URL = 'https://script.google.com/a/macros/moh.gov.my/s/AKfycbzbVR9lQmWV-5WLFLV2gk9JQSbHDJNPLSymLzuzvjtz3pF6JASvnm7FjsyWIBeIFDkD/exec';
+
     <div class="tabs">
       <button class="tab-btn active" id="tabBaru" onclick="tukarTab('baru')">+ Permohonan Baru</button>
       <button class="tab-btn" id="tabSemak" onclick="tukarTab('semak')">Semak / Batal Permohonan</button>
@@ -95,8 +99,6 @@ const API_URL = 'https://script.google.com/a/macros/moh.gov.my/s/AKfycbzbVR9lQmW
   </div>
 
   <script>
-    // GANTIKAN DENGAN URL /exec APPS SCRIPT ANDA
-    const API_URL = 'PASTE_YOUR_EXEC_URL_HERE';
     let kaunterKad = 0;
 
     function paparModal(jenis, tajuk, htmlKandungan, labelButang) {
@@ -197,6 +199,9 @@ const API_URL = 'https://script.google.com/a/macros/moh.gov.my/s/AKfycbzbVR9lQmW
     }
 
     async function callPostAPI(payload) {
+      if (!API_URL || API_URL.includes('PASTE_YOUR_EXEC_URL_HERE')) {
+        throw new Error('URL Apps Script belum dimasukkan di baris 9 fail index.html.');
+      }
       const res = await fetch(API_URL, {
         method: 'POST',
         mode: 'cors',
@@ -205,7 +210,13 @@ const API_URL = 'https://script.google.com/a/macros/moh.gov.my/s/AKfycbzbVR9lQmW
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        throw new Error('Pautan API_URL tidak sah atau akses belum ditetapkan kepada Anyone.');
+      }
       if (!data.ok) throw new Error(data.error || 'Ralat pelayan.');
       return data;
     }
@@ -244,96 +255,4 @@ const API_URL = 'https://script.google.com/a/macros/moh.gov.my/s/AKfycbzbVR9lQmW
 
       const btn = document.getElementById('btnHantar');
       btn.disabled = true;
-      btn.textContent = 'Menghantar... Sila tunggu';
-
-      try {
-        const res = await callPostAPI({ action: 'submit', nama, items });
-        const amaran = res.amaran || [];
-
-        if (amaran.length > 0) {
-          const listHtml = amaran.map(a => `<li>${a}</li>`).join('');
-          paparModal(
-            'warn',
-            'DIREKODKAN DENGAN AMARAN',
-            `<p><b>${res.jumlah} permohonan</b> untuk <b>${nama}</b> telah berjaya direkodkan, namun terdapat perkara berikut:</p>
-             <div class="modal-warn-list"><b>Perhatian / Pertindihan:</b><ul>${listHtml}</ul></div>`,
-            'Saya Faham'
-          );
-        } else {
-          paparModal(
-            'ok',
-            'PERMOHONAN BERJAYA DIHANTAR!',
-            `<p style="text-align:center;"><b>${res.jumlah} permohonan</b> untuk <b>${nama}</b> telah berjaya direkodkan dan roster dikemas kini secara automatik.</p>`,
-            'OK, Selesai'
-          );
-        }
-
-        document.getElementById('senaraiKad').innerHTML = '';
-        kaunterKad = 0;
-        tambahKad();
-      } catch (err) {
-        paparModal(
-          'err',
-          'PERMOHONAN GAGAL — TIDAK DIREKODKAN!',
-          `<p>Permohonan anda <b>TIDAK</b> berjaya dihantar. Sila semak sambungan internet dan cuba semula, atau maklumkan Ketua Jabatan.</p>
-           <div class="modal-err-box">Butiran Ralat: ${err.message}</div>`,
-          'Tutup & Cuba Semula'
-        );
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Hantar Semua Permohonan';
-      }
-    }
-
-    async function muatPermohonan() {
-      const nama = document.getElementById('namaEP').value;
-      const box = document.getElementById('senaraiAktif');
-      if (!nama) { box.innerHTML = 'Sila pilih Nama EP di atas dahulu.'; return; }
-      box.innerHTML = 'Memuatkan senarai permohonan...';
-
-      try {
-        const res = await fetch(`${API_URL}?action=list&nama=${encodeURIComponent(nama)}`, {
-          method: 'GET',
-          mode: 'cors',
-          credentials: 'omit',
-          redirect: 'follow'
-        });
-        const json = await res.json();
-        if (!json.ok) throw new Error(json.error);
-        const list = json.data || [];
-
-        if (!list.length) {
-          box.innerHTML = 'Tiada permohonan aktif akan datang untuk ' + nama + '.';
-          return;
-        }
-        box.innerHTML = list.map(r => `
-          <div class="req-item">
-            <div class="req-info">
-              <b>${r.jenis}</b><br>
-              Tarikh: ${r.mula}${r.mula !== r.tamat ? ' hingga ' + r.tamat : ''}
-              ${r.tajuk ? `<br>${r.tajuk} (${r.masa}, ${r.tempat})` : ''}
-            </div>
-            <button class="btn-remove" onclick="batalItem(${r.rowNum}, ${r.tsMs})">Batal</button>
-          </div>
-        `).join('');
-      } catch (err) {
-        box.innerHTML = 'Ralat memuatkan senarai: ' + err.message;
-      }
-    }
-
-    async function batalItem(rowNum, tsMs) {
-      const nama = document.getElementById('namaEP').value;
-      if (!confirm('Adakah anda pasti mahu membatalkan permohonan ini?')) return;
-      try {
-        await callPostAPI({ action: 'cancel', nama, rowNum, tsMs });
-        paparModal('ok', 'PERMOHONAN DIBATALKAN', '<p style="text-align:center;">Permohonan telah dibatalkan dan roster telah dikemas kini.</p>', 'OK');
-        muatPermohonan();
-      } catch (err) {
-        paparModal('err', 'GAGAL MEMBATALKAN', `<div class="modal-err-box">${err.message}</div>`, 'Tutup');
-      }
-    }
-
-    tambahKad();
-  </script>
-</body>
-</html>
+      btn.textContent =
