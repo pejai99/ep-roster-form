@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Permohonan Roster EP - Hospital Kemaman</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; margin: 0; padding: 16px; color: #1f2937; }
+    .container { max-width: 560px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    h2 { margin: 0 0 4px; font-size: 18px; color: #1e3a8a; }
+    .sub { font-size: 13px; color: #6b7280; margin-bottom: 16px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; margin-bottom: 4px; }
+    select, input { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box; font-size: 14px; }
+    .tabs { display: flex; gap: 8px; margin: 14px 0; }
+    .tab-btn { flex: 1; padding: 10px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; background: #e5e7eb; color: #374151; }
+    .tab-btn.active { background: #1d4ed8; color: #fff; }
+    .card { border: 1px solid #e5e7eb; background: #f9fafb; border-radius: 10px; padding: 14px; margin-top: 12px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 700; font-size: 13px; color: #1e40af; }
+    .btn-remove { background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .row-2 { display: flex; gap: 10px; }
+    .row-2 > div { flex: 1; }
+    .extra-fields { display: none; border-top: 1px dashed #cbd5e1; margin-top: 10px; padding-top: 6px; }
+    .btn-add { width: 100%; margin-top: 14px; padding: 10px; background: #eff6ff; color: #1d4ed8; border: 1px dashed #93c5fd; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn-submit { width: 100%; margin-top: 14px; padding: 12px; background: #16a34a; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 15px; }
+    .btn-submit:disabled { background: #9ca3af; }
+    .msg { margin-top: 12px; padding: 10px; border-radius: 8px; font-size: 13px; display: none; }
+    .msg.ok { background: #dcfce7; color: #166534; }
+    .msg.err { background: #fee2e2; color: #991b1b; }
+    .req-item { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .req-info { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Permohonan Roster EP Hospital Kemaman</h2>
+    <div class="sub">Pilih nama anda sekali, kemudian tambah seberapa banyak permohonan yang diperlukan.</div>
+
+    <label>Nama EP</label>
+    <select id="namaEP" onchange="onNamaChange()">
+      <option value="">-- Sila Pilih Nama --</option>
+      <option>Dr. Faizal</option>
+      <option>Dr. Kamilah</option>
+      <option>Dr. Amirul</option>
+      <option>Dr. Sadesh</option>
+      <option>Dr. Meera</option>
+      <option>Dr. Safia</option>
+      <option>Dr. Fariha</option>
+      <option>Dr. Azfar (Dungun)</option>
+    </select>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBaru" onclick="tukarTab('baru')">+ Permohonan Baru</button>
+      <button class="tab-btn" id="tabSemak" onclick="tukarTab('semak')">Semak / Batal Permohonan</button>
+    </div>
+
+    <div id="panelBaru">
+      <div id="senaraiKad"></div>
+      <button type="button" class="btn-add" onclick="tambahKad()">+ Tambah Permohonan Lain</button>
+      <button type="button" class="btn-submit" id="btnHantar" onclick="hantarSemua()">Hantar Semua Permohonan</button>
+      <div id="statusMsg" class="msg"></div>
+    </div>
+
+    <div id="panelSemak" style="display:none;">
+      <div id="senaraiAktif" style="font-size:13px;color:#6b7280;">Pilih nama anda di atas untuk melihat permohonan aktif.</div>
+    </div>
+  </div>
+
+  <script>
+    // GANTIKAN DENGAN URL /exec APPS SCRIPT ANDA
+    const API_URL = 'https://script.google.com/a/macros/moh.gov.my/s/AKfycbzbVR9lQmWV-5WLFLV2gk9JQSbHDJNPLSymLzuzvjtz3pF6JASvnm7FjsyWIBeIFDkD/exec';
+    let kaunterKad = 0;
+
+    function tambahKad() {
+      kaunterKad++;
+      const id = kaunterKad;
+      const div = document.createElement('div');
+      div.className = 'card';
+      div.id = 'kad-' + id;
+      div.innerHTML = `
+        <div class="card-header">
+          <span>Permohonan #${id}</span>
+          ${id > 1 ? `<button type="button" class="btn-remove" onclick="buangKad(${id})">Buang</button>` : ''}
+        </div>
+        <label>Jenis Permohonan</label>
+        <select class="f-jenis" onchange="toggleExtra(this)">
+          <option value="CR (Cuti Rehat)">CR (Cuti Rehat)</option>
+          <option value="CTR (Cuti Tanpa Rekod)">CTR (Cuti Tanpa Rekod)</option>
+          <option value="KS (Kursus)">KS (Kursus)</option>
+          <option value="MS (Mesyuarat)">MS (Mesyuarat)</option>
+          <option value="TD (Hari Perjalanan)">TD (Hari Perjalanan)</option>
+          <option value="CS (Cuti Sakit)">CS (Cuti Sakit)</option>
+          <option value="CG (Cuti Gantian)">CG (Cuti Gantian)</option>
+          <option value="WBF (Request Shift WBF)">WBF (Request Shift WBF)</option>
+          <option value="PM (Request Shift PM)">PM (Request Shift PM)</option>
+          <option value="ONCALL (Request Tarikh OnCall)">ONCALL (Request Tarikh OnCall)</option>
+        </select>
+        <div class="row-2">
+          <div>
+            <label>Tarikh Mula</label>
+            <input type="date" class="f-mula" onchange="syncTamat(this)">
+          </div>
+          <div>
+            <label>Tarikh Tamat</label>
+            <input type="date" class="f-tamat">
+          </div>
+        </div>
+        <div class="extra-fields">
+          <label>Nama Kursus / Mesyuarat</label>
+          <input type="text" class="f-tajuk" placeholder="cth: Mesyuarat JKKP / Bengkel ALS">
+          <div class="row-2">
+            <div>
+              <label>Masa</label>
+              <input type="time" class="f-masa">
+            </div>
+            <div>
+              <label>Tempat</label>
+              <input type="text" class="f-tempat" placeholder="cth: BMU / INTAN">
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('senaraiKad').appendChild(div);
+    }
+
+    function buangKad(id) {
+      const el = document.getElementById('kad-' + id);
+      if (el) el.remove();
+    }
+
+    function syncTamat(elMula) {
+      const card = elMula.closest('.card');
+      const elTamat = card.querySelector('.f-tamat');
+      if (!elTamat.value || elTamat.value < elMula.value) elTamat.value = elMula.value;
+    }
+
+    function toggleExtra(sel) {
+      const extra = sel.closest('.card').querySelector('.extra-fields');
+      const val = sel.value;
+      extra.style.display = (val.startsWith('KS') || val.startsWith('MS')) ? 'block' : 'none';
+    }
+
+    function tukarTab(tab) {
+      document.getElementById('tabBaru').classList.toggle('active', tab === 'baru');
+      document.getElementById('tabSemak').classList.toggle('active', tab === 'semak');
+      document.getElementById('panelBaru').style.display = tab === 'baru' ? 'block' : 'none';
+      document.getElementById('panelSemak').style.display = tab === 'semak' ? 'block' : 'none';
+      if (tab === 'semak') muatPermohonan();
+    }
+
+    function onNamaChange() {
+      if (document.getElementById('panelSemak').style.display === 'block') muatPermohonan();
+    }
+
+    function paparMesej(teks, ok) {
+      const m = document.getElementById('statusMsg');
+      m.textContent = teks;
+      m.className = 'msg ' + (ok ? 'ok' : 'err');
+      m.style.display = 'block';
+    }
+
+    async function callPostAPI(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Ralat pelayan.');
+      return data;
+    }
+
+    async function hantarSemua() {
+      const nama = document.getElementById('namaEP').value;
+      if (!nama) { paparMesej('Sila pilih Nama EP di bahagian atas terlebih dahulu.', false); return; }
+
+      const cards = document.querySelectorAll('#senaraiKad .card');
+      const items = [];
+      for (const c of cards) {
+        const jenis = c.querySelector('.f-jenis').value;
+        const tarikhMula = c.querySelector('.f-mula').value;
+        const tarikhTamat = c.querySelector('.f-tamat').value || tarikhMula;
+        const tajuk = c.querySelector('.f-tajuk').value.trim();
+        const masa = c.querySelector('.f-masa').value;
+        const tempat = c.querySelector('.f-tempat').value.trim();
+
+        if (!tarikhMula) { paparMesej('Sila lengkapkan Tarikh Mula untuk semua permohonan.', false); return; }
+        if (tarikhTamat < tarikhMula) { paparMesej('Tarikh Tamat tidak boleh lebih awal daripada Tarikh Mula.', false); return; }
+        if ((jenis.startsWith('KS') || jenis.startsWith('MS')) && (!tajuk || !tempat)) {
+          paparMesej('Sila isi Nama Kursus/Mesyuarat dan Tempat bagi permohonan KS/MS.', false);
+          return;
+        }
+        items.push({ jenis, tarikhMula, tarikhTamat, tajuk, masa, tempat });
+      }
+
+      const btn = document.getElementById('btnHantar');
+      btn.disabled = true;
+      btn.textContent = 'Menghantar...';
+
+      try {
+        const res = await callPostAPI({ action: 'submit', nama, items });
+        paparMesej(`Berjaya! ${res.jumlah} permohonan untuk ${nama} telah direkodkan.`, true);
+        document.getElementById('senaraiKad').innerHTML = '';
+        kaunterKad = 0;
+        tambahKad();
+      } catch (err) {
+        paparMesej('Ralat: ' + err.message, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Hantar Semua Permohonan';
+      }
+    }
+
+    async function muatPermohonan() {
+      const nama = document.getElementById('namaEP').value;
+      const box = document.getElementById('senaraiAktif');
+      if (!nama) { box.innerHTML = 'Sila pilih Nama EP di atas dahulu.'; return; }
+      box.innerHTML = 'Memuatkan senarai permohonan...';
+
+      try {
+        const res = await fetch(`${API_URL}?action=list&nama=${encodeURIComponent(nama)}`, {
+          method: 'GET',
+          mode: 'cors',
+          credentials: 'omit',
+          redirect: 'follow'
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error);
+        const list = json.data || [];
+
+        if (!list.length) {
+          box.innerHTML = 'Tiada permohonan aktif akan datang untuk ' + nama + '.';
+          return;
+        }
+        box.innerHTML = list.map(r => `
+          <div class="req-item">
+            <div class="req-info">
+              <b>${r.jenis}</b><br>
+              Tarikh: ${r.mula}${r.mula !== r.tamat ? ' hingga ' + r.tamat : ''}
+              ${r.tajuk ? `<br>${r.tajuk} (${r.masa}, ${r.tempat})` : ''}
+            </div>
+            <button class="btn-remove" onclick="batalItem(${r.rowNum}, ${r.tsMs})">Batal</button>
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = 'Ralat memuatkan senarai: ' + err.message;
+      }
+    }
+
+    async function batalItem(rowNum, tsMs) {
+      const nama = document.getElementById('namaEP').value;
+      if (!confirm('Adakah anda pasti mahu membatalkan permohonan ini?')) return;
+      try {
+        await callPostAPI({ action: 'cancel', nama, rowNum, tsMs });
+        muatPermohonan();
+      } catch (err) {
+        alert('Ralat: ' + err.message);
+      }
+    }
+
+    tambahKad();
+  </script>
+</body>
+</html>
